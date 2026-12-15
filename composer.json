@@ -1,0 +1,79 @@
+{
+    "name": "milpa/telemetry",
+    "description": "Opt-in PSR-15 correlation middleware, OperationRunner telemetry hooks, PSR-3 structured span logging, sensitive-data redaction, and optional OTLP/HTTP export for Milpa apps.",
+    "keywords": [
+        "php",
+        "milpa",
+        "framework",
+        "telemetry",
+        "tracing",
+        "opentelemetry",
+        "psr-15",
+        "psr-3",
+        "capability"
+    ],
+    "type": "milpa-capability",
+    "license": "Apache-2.0",
+    "homepage": "https://github.com/getmilpa/telemetry",
+    "authors": [
+        {
+            "name": "Rodrigo Vicente - TeamX Agency",
+            "homepage": "https://x.com/rodrigoteamx"
+        }
+    ],
+    "require": {
+        "php": ">=8.3",
+        "milpa/console": ">=0.25 <1.0",
+        "milpa/core": ">=0.15 <1.0",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "psr/http-message": "^1.1 || ^2.0",
+        "psr/http-server-handler": "^1.0",
+        "psr/http-server-middleware": "^1.0",
+        "psr/log": "^3.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.75",
+        "milpa/events": ">=0.4 <1.0",
+        "nyholm/psr7": "^1.8",
+        "phpstan/phpdoc-parser": "^2.3",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Milpa\\Telemetry\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Milpa\\Telemetry\\Tests\\": "tests/",
+            "Milpa\\Docs\\": "vendor/milpa/core/tools/gen-docs/"
+        }
+    },
+    "extra": {
+        "milpa": {
+            "capability": {
+                "id": "telemetry",
+                "title": "Opt-in HTTP-to-Operation correlation, PSR-3 structured spans, credential redaction, and optional OTLP/HTTP export",
+                "unlocks": [
+                    "Milpa\\Telemetry\\TelemetryMiddleware",
+                    "Milpa\\Telemetry\\OperationTelemetrySubscriber",
+                    "Milpa\\Telemetry\\ContextScope",
+                    "Milpa\\Telemetry\\TelemetryContext",
+                    "Milpa\\Telemetry\\SpanExporterInterface",
+                    "Milpa\\Telemetry\\Exporters\\PsrLogSpanExporter",
+                    "Milpa\\Telemetry\\Exporters\\OtlpHttpSpanExporter",
+                    "Milpa\\Telemetry\\Exporters\\InMemorySpanExporter"
+                ],
+                "provides": [
+                    "observability.telemetry"
+                ],
+                "briefing": "Composer library milpa/telemetry is installed and autoloaded (do NOT add to plugin requires; zero calls when disabled). Share one Milpa\\Telemetry\\ContextScope between TelemetryMiddleware (PSR-15) and OperationTelemetrySubscriber::attach($dispatcher) to correlate HTTP requests with child OperationRunner spans via W3C traceparent and X-Correlation-Id. Scope resets in finally for zero cross-request leaks, SensitiveDataRedactor masks credentials/tokens automatically, and exporters (PsrLogSpanExporter, OtlpHttpSpanExporter, InMemorySpanExporter) are opt-in and never invoked when enabled=false.",
+                "contracts": {
+                    "observability.telemetry": "Milpa\\Telemetry\\TelemetryMiddleware"
+                }
+            }
+        }
+    }
+}
