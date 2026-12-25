@@ -29,14 +29,22 @@ use Throwable;
  */
 final readonly class TelemetryMiddleware implements MiddlewareInterface
 {
+    use ExportsSpansSafely;
+
     public const string ATTRIBUTE = 'milpa.telemetry.context';
 
+    /**
+     * @param (\Closure(): void)|null $onExportError Invoked without arguments once per export that throws.
+     */
     public function __construct(
         private ContextScope $scope,
-        private ?SpanExporterInterface $exporter = null,
+        ?SpanExporterInterface $exporter = null,
         private SensitiveDataRedactor $redactor = new SensitiveDataRedactor(),
         private bool $enabled = true,
+        ?\Closure $onExportError = null,
     ) {
+        $this->exporter = $exporter;
+        $this->onExportError = $onExportError;
     }
 
     /**
@@ -62,58 +70,43 @@ final readonly class TelemetryMiddleware implements MiddlewareInterface
         return $this->scope->run($context, function () use ($request, $handler, $context, $startWallNano, $startHr): ResponseInterface {
             $method = strtoupper($request->getMethod());
             $path = $request->getUri()->getPath();
+            $response = null;
+            $errorClass = null;
 
             try {
                 $response = $handler->handle($request);
-                $durationMs = (hrtime(true) - $startHr) / 1_000_000.0;
-                $endWallNano = $startWallNano + (int) ($durationMs * 1_000_000);
-                $status = $response->getStatusCode();
+            } catch (Throwable $error) {
+                $errorClass = $error::class;
+                throw $error;
+            } finally {
+                if ($this->exporter !== null) {
+                    $durationMs = (hrtime(true) - $startHr) / 1_000_000.0;
+                    $status = $response?->getStatusCode();
+                    $attributes = ['http.method' => $method, 'http.path' => $path];
+                    if ($status !== null) {
+                        $attributes['http.status_code'] = $status;
+                    }
 
-                $this->exporter?->export(new SpanRecord(
-                    name: 'HTTP ' . $method . ' ' . $path,
-                    kind: 'server',
-                    traceId: $context->traceId,
-                    spanId: $context->spanId,
-                    parentSpanId: $context->parentSpanId,
-                    correlationId: $context->correlationId,
-                    startUnixNano: $startWallNano,
-                    endUnixNano: $endWallNano,
-                    durationMs: $durationMs,
-                    status: $status >= 500 ? 'error' : 'ok',
-                    attributes: $this->redactor->redact([
-                        'http.method' => $method,
-                        'http.path' => $path,
-                        'http.status_code' => $status,
-                    ]),
-                ));
-
-                return $response
-                    ->withHeader('X-Correlation-Id', $context->correlationId)
-                    ->withHeader('traceparent', $context->toTraceparent());
-            } catch (Throwable $e) {
-                $durationMs = (hrtime(true) - $startHr) / 1_000_000.0;
-                $endWallNano = $startWallNano + (int) ($durationMs * 1_000_000);
-
-                $this->exporter?->export(new SpanRecord(
-                    name: 'HTTP ' . $method . ' ' . $path,
-                    kind: 'server',
-                    traceId: $context->traceId,
-                    spanId: $context->spanId,
-                    parentSpanId: $context->parentSpanId,
-                    correlationId: $context->correlationId,
-                    startUnixNano: $startWallNano,
-                    endUnixNano: $endWallNano,
-                    durationMs: $durationMs,
-                    status: 'error',
-                    attributes: $this->redactor->redact([
-                        'http.method' => $method,
-                        'http.path' => $path,
-                    ]),
-                    errorClass: $e::class,
-                ));
-
-                throw $e;
+                    $this->exportSafely(new SpanRecord(
+                        name: 'HTTP ' . $method . ' ' . $path,
+                        kind: 'server',
+                        traceId: $context->traceId,
+                        spanId: $context->spanId,
+                        parentSpanId: $context->parentSpanId,
+                        correlationId: $context->correlationId,
+                        startUnixNano: $startWallNano,
+                        endUnixNano: $startWallNano + (int) ($durationMs * 1_000_000),
+                        durationMs: $durationMs,
+                        status: $status === null || $status >= 500 ? 'error' : 'ok',
+                        attributes: $this->redactor->redact($attributes),
+                        errorClass: $errorClass,
+                    ));
+                }
             }
+
+            return $response
+                ->withHeader('X-Correlation-Id', $context->correlationId)
+                ->withHeader('traceparent', $context->toTraceparent());
         });
     }
 }

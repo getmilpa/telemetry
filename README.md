@@ -51,6 +51,22 @@ $middleware = new TelemetryMiddleware($scope, $exporter);
 - **Credential redaction:** `SensitiveDataRedactor` masks authorization headers, cookies, tokens, passwords, API keys, and secrets before spans reach any exporter.
 - **Zero calls when off:** setting `enabled: false` on `OtlpHttpSpanExporter`, `TelemetryMiddleware`, or `OperationTelemetrySubscriber` produces zero HTTP or log calls.
 
+## Export failures
+
+Both the middleware and the operation subscriber attempt each span once. If the exporter throws, the caller still receives the response with both correlation headers or the original application exception. A sink may have written the span before throwing, so the library never retries it. HTTP 404 keeps `status=ok`. HTTP 5xx and handler exceptions produce `status=error`.
+
+Use the optional `onExportError` callback to count failed attempts. It receives no arguments, and its own failures are isolated. Keep it fast and independent of the exporter.
+
+```php
+$failedExports = 0;
+$countFailure = static function () use (&$failedExports): void {
+    ++$failedExports;
+};
+
+$middleware = new TelemetryMiddleware($scope, $exporter, onExportError: $countFailure);
+(new OperationTelemetrySubscriber($scope, $exporter, onExportError: $countFailure))->attach($dispatcher);
+```
+
 ## Documentation
 
 **Full API reference: [getmilpa.github.io/telemetry](https://getmilpa.github.io/telemetry/)** —
