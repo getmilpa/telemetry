@@ -10,7 +10,10 @@ on:
     types: [opened, synchronize, reopened, edited]
 
 permissions:
+  actions: read
+  checks: read
   contents: read
+  issues: read
   pull-requests: read
 
 jobs:
@@ -24,6 +27,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
 
       - name: Setup PHP
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
@@ -37,13 +42,24 @@ jobs:
       - name: Message gate (a commit speaks for its author alone)
         uses: getmilpa/devtools/.github/actions/message-gate@69f5781f9286b7a98b54d4bc7554c4763375bf56 # main
 
+      - name: CI fast path
+        id: path
+        uses: getmilpa/devtools/.github/actions/ci-fast-path@763c9f248b2a8b83a28168f2acaed3b3ede3a3bb # main
+        with:
+          proof-steps: |
+            Code style (PSR-12 + Milpa family deltas) and PHPStan (Level 8)
+            PHPUnit + coverage floor
+            DocBlock coverage gate
+
       - name: Validate composer.json
         run: composer validate --strict
 
       - name: Install dependencies
+        if: steps.path.outputs.full != 'false'
         run: composer install --no-interaction --no-progress --prefer-dist
 
       - name: Code style (PSR-12 + Milpa family deltas) and PHPStan (Level 8)
+        if: steps.path.outputs.full != 'false'
         shell: bash
         run: |
           set -euo pipefail
@@ -71,11 +87,13 @@ jobs:
           exit "$stan_rc"
 
       - name: PHPUnit + coverage floor
+        if: steps.path.outputs.full != 'false'
         run: |
           vendor/bin/phpunit --testsuite Telemetry --coverage-clover=build/clover.xml
           php tools/coverage-floor.php build/clover.xml 98
 
       - name: DocBlock coverage gate
+        if: steps.path.outputs.full != 'false'
         run: php tools/validate-docblocks.php
 
       - name: Attribution invariant gate
