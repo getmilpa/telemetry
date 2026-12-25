@@ -27,6 +27,8 @@ use Milpa\Interfaces\Event\MilpaEventDispatcherInterface;
  */
 final class OperationTelemetrySubscriber
 {
+    use ExportsSpansSafely;
+
     /**
      * LIFO stack of in-flight operation spans supporting nested operation invocations safely.
      *
@@ -34,12 +36,18 @@ final class OperationTelemetrySubscriber
      */
     private array $stack = [];
 
+    /**
+     * @param (\Closure(): void)|null $onExportError Invoked without arguments once per export that throws.
+     */
     public function __construct(
         private readonly ContextScope $scope,
-        private readonly SpanExporterInterface $exporter,
+        SpanExporterInterface $exporter,
         private readonly SensitiveDataRedactor $redactor = new SensitiveDataRedactor(),
         private readonly bool $enabled = true,
+        ?\Closure $onExportError = null,
     ) {
+        $this->exporter = $exporter;
+        $this->onExportError = $onExportError;
     }
 
     /**
@@ -92,7 +100,7 @@ final class OperationTelemetrySubscriber
                 'operation.input' => $event->input,
             ]);
 
-            $this->exporter->export(new SpanRecord(
+            $this->exportSafely(new SpanRecord(
                 name: 'operation ' . $event->operation->name,
                 kind: 'internal',
                 traceId: $context->traceId,
