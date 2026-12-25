@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/getmilpa/telemetry/compare/v0.1.1...v0.1.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **telemetry:** isolate span export failures from application work ([#6](https://github.com/getmilpa/telemetry/issues/6)) ([d0dce91](https://github.com/getmilpa/telemetry/commit/d0dce912843e7171520ecf649b12d1765266b6e4))
+
 ## [0.1.1](https://github.com/getmilpa/telemetry/compare/v0.1.0...v0.1.1) (2026-12-19)
 
 ### Bug Fixes
